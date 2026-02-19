@@ -1,0 +1,6 @@
+apiVersion: v2
+name: SERVICE_NAME
+description: SERVICE_DESCRIPTION (auto image updates via Argo CD Image Updater)
+type: application
+version: 0.1.0
+appVersion: "0.0.0"   # не используется для образа; image.tag — источник истины

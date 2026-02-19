@@ -1,0 +1,38 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: SERVICE_NAME-uat
+  namespace: argocd
+  annotations:
+    # Образ и алиас "SERVICE_ALIAS"
+    argocd-image-updater.argoproj.io/image-list: SERVICE_ALIAS=registry.nch-monitoring.ru:443/PATH/TO/IMAGE
+
+    # Стратегия выбора тега (можно сменить на semver + allow-tags)
+    argocd-image-updater.argoproj.io/SERVICE_ALIAS.update-strategy: latest
+    # argocd-image-updater.argoproj.io/SERVICE_ALIAS.allow-tags: regexp:^v\d+\.\d+\.\d+(-\S+)?$
+
+    # Куда писать в Helm
+    argocd-image-updater.argoproj.io/SERVICE_ALIAS.helm.image-name: image.repository
+    argocd-image-updater.argoproj.io/SERVICE_ALIAS.helm.image-tag: image.tag
+
+    # Обновлять через ArgoCD без коммитов
+    argocd-image-updater.argoproj.io/write-back-method: argocd
+
+    # Секрет для доступа к приватному реестру (будет прочитан апдейтером)
+    argocd-image-updater.argoproj.io/SERVICE_ALIAS.pull-secret: pullsecret:ENV/gitlab-regcred
+spec:
+  project: default
+  source:
+    repoURL: https://git.nch-monitoring.ru/infrastructure/kubernetes/k8s-helms.git
+    targetRevision: master
+    path: SERVICE_NAME/uat/infra/charts/service
+    helm: {}
+  destination:
+    server: https://10.46.86.202:6443
+    namespace: uat
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
