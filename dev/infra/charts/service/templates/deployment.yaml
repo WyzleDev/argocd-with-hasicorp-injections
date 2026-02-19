@@ -19,6 +19,41 @@ spec:
     spec:
       imagePullSecrets:
         {{- toYaml .Values.imagePullSecrets | nindent 8 }}
+      volumes:
+        - name: shared-data
+          emptyDir: {}
+        - name: vault-agent-config
+          configMap:
+            name: vault-agent-config
+      initContainers:
+        - name: vault-agent-init
+          image: hashicorp/vault:1.13.0
+          command:
+            - vault
+            - agent
+            - -config=/etc/vault/vault-agent-config.hcl
+            - -exit-after-auth
+          volumeMounts:
+            - name: shared-data
+              mountPath: /vault/secrets
+            - name: vault-agent-config
+              mountPath: /etc/vault
+          env:
+            - name: VAULT_ADDR
+              value: {{ .Values.vault.address | default "https://vault.example.com" }}
+            - name: VAULT_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: vault-token
+                  key: token
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 100
+            capabilities:
+              drop:
+                - ALL
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
       containers:
         - name: service
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
@@ -26,9 +61,15 @@ spec:
           ports:
             - name: http
               containerPort: {{ .Values.service.port }}
+          env:
+            - name: VAULT_SECRETS_PATH
+              value: "/vault/secrets"
+          volumeMounts:
+            - name: shared-data
+              mountPath: /vault/secrets
+              readOnly: true
           envFrom:
             - configMapRef: { name: service-env }
-            - secretRef:    { name: service-secrets }
           {{- if .Values.probes.enabled }}
           readinessProbe:
             httpGet:
@@ -54,3 +95,30 @@ spec:
             limits:
               cpu: 500m
               memory: 512Mi
+        - name: vault-agent-sidecar
+          image: hashicorp/vault:1.13.0
+          command:
+            - vault
+            - agent
+            - -config=/etc/vault/vault-agent-config.hcl
+          volumeMounts:
+            - name: shared-data
+              mountPath: /vault/secrets
+            - name: vault-agent-config
+              mountPath: /etc/vault
+          env:
+            - name: VAULT_ADDR
+              value: {{ .Values.vault.address | default "https://vault.example.com" }}
+            - name: VAULT_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: vault-token
+                  key: token
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 100
+            capabilities:
+              drop:
+                - ALL
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
