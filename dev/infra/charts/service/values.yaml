@@ -35,3 +35,14 @@ env:
 secrets:
   SECRET_KEY_1: ""
   SECRET_KEY_2: ""
+
+vault:
+  enabled: true
+  address: https://vault.example.com
+  role: default-role
+  k8sHost: https://kubernetes.default.svc.cluster.local
+  token: ""  # Токен должен быть указан в base64 или будет использоваться Kubernetes auth method
+  secrets:
+    database-config.txt: "database/creds/myapp"
+    api-keys.json: "kv/data/apikeys"
+    app-config.hcl: "kv/data/appconfig"
